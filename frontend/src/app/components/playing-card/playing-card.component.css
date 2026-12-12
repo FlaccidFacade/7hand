@@ -1,4 +1,5 @@
 .playing-card {
+  zoom: var(--setting-card-size, 1);
   width: 100px;
   height: 140px;
   position: relative;
@@ -247,7 +248,7 @@
 
 .symbol-layout.ten {
   grid-template-columns: 1fr 1fr;
-  grid-template-rows: repeat(5, 1fr);
+  grid-template-rows: repeat(6, minmax(0, 1fr));
 }
 
 .symbol-layout.ten .symbol:nth-child(1),
@@ -265,22 +266,50 @@
   grid-row: 3;
 }
 
-.symbol-layout.ten .symbol:nth-child(6) {
-  grid-column: 1 / -1;
+.symbol-layout.ten .symbol:nth-child(6),
+.symbol-layout.ten .symbol:nth-child(7) {
   grid-row: 4;
   transform: rotate(180deg);
 }
 
-.symbol-layout.ten .symbol:nth-child(7),
 .symbol-layout.ten .symbol:nth-child(8) {
+  grid-column: 1 / -1;
   grid-row: 5;
   transform: rotate(180deg);
 }
 
 .symbol-layout.ten .symbol:nth-child(9),
 .symbol-layout.ten .symbol:nth-child(10) {
-  grid-row: 1;
-  align-self: center;
+  grid-row: 6;
+  transform: rotate(180deg);
+}
+
+/* Keep 9 and 10 pips inside the card */
+.symbol-layout.nine,
+.symbol-layout.ten {
+  gap: 0;
+}
+
+.symbol-layout.nine {
+  grid-template-rows: repeat(5, minmax(0, 1fr));
+}
+
+.symbol-layout.nine .symbol,
+.symbol-layout.ten .symbol {
+  font-size: 16px;
+  line-height: 1;
+}
+
+@media (max-width: 768px) {
+  .symbol-layout.nine .symbol,
+  .symbol-layout.ten .symbol {
+    font-size: 12px;
+  }
+}
+
+:host-context(.phone-mode) .symbol-layout.nine .symbol,
+:host-context(.phone-mode) .symbol-layout.ten .symbol {
+  font-size: 9px;
 }
 
 /* Face cards */
@@ -384,33 +413,61 @@
   }
 }
 
-@media (max-width: 480px) {
-  .playing-card {
+/* Phone layout: applied via the phone-mode class on <html> */
+:host-context(.phone-mode) .playing-card {
     width: 60px;
     height: 84px;
   }
 
-  .corner .rank {
+:host-context(.phone-mode) .corner .rank {
     font-size: 12px;
   }
 
-  .corner .suit {
+:host-context(.phone-mode) .corner .suit {
     font-size: 10px;
   }
 
-  .symbol {
+:host-context(.phone-mode) .symbol {
     font-size: 14px;
   }
 
-  .face-letter {
+:host-context(.phone-mode) .face-letter {
     font-size: 36px;
   }
 
-  .joker-symbol {
+:host-context(.phone-mode) .joker-symbol {
     font-size: 28px;
   }
 
-  .joker-text {
+:host-context(.phone-mode) .joker-text {
     font-size: 12px;
   }
+
+
+/* The 10 has the most pips; shrink them and inset the grid to clear the corner indices */
+.symbol-layout.ten {
+  box-sizing: border-box;
+  padding: 0 14px;
+}
+
+.symbol-layout.ten .symbol {
+  font-size: 12px;
+}
+
+@media (max-width: 768px) {
+  .symbol-layout.ten {
+    padding: 0 12px;
+  }
+
+  .symbol-layout.ten .symbol {
+    font-size: 9px;
+  }
+}
+
+:host-context(.phone-mode) .symbol-layout.ten {
+  padding: 0 10px;
+}
+
+:host-context(.phone-mode) .symbol-layout.ten .symbol {
+  font-size: 7px;
 }

@@ -79,49 +79,79 @@
 }
 }
 
-/* Responsive - Phone */
-@media (max-width: 480px) {
-    .lobby-header {
-        padding: 4% 5%;
+.menu-toggle {
+    display: none;
+}
+
+/* Responsive - Phone: header collapses into a small menu button */
+/* Phone layout: applied via the phone-mode class on <html> */
+:host-context(.phone-mode) .lobby-header {
+        position: fixed;
+        top: 0.4rem;
+        right: 0.4rem;
+        z-index: 60;
+        flex-direction: row;
+        width: auto;
+        padding: 0;
+        gap: 0.4rem;
+        background: none;
+        backdrop-filter: none;
     }
 
-    .lobby-actions {
+:host-context(.phone-mode) .lobby-info {
+        display: none;
+    }
+
+:host-context(.phone-mode) .lobby-user-coins {
+        margin: 0;
+        padding: 0.2rem 0.5rem;
+        border-radius: 999px;
+        background: rgba(0, 0, 0, 0.45);
+        font-size: 0.85rem;
+    }
+
+:host-context(.phone-mode) .menu-toggle {
+        display: block;
+        width: 2.25rem;
+        height: 2.25rem;
+        border: none;
+        border-radius: 50%;
+        background: rgba(0, 0, 0, 0.55);
+        color: #fff;
+        font-size: 1.1rem;
+        cursor: pointer;
+    }
+
+:host-context(.phone-mode) .lobby-actions {
+        display: none;
+        position: absolute;
+        top: 2.75rem;
+        right: 0;
         flex-direction: column;
+        align-items: stretch;
+        gap: 0.4rem;
+        width: 11rem;
+        margin: 0;
+        padding: 0.6rem;
+        border-radius: 10px;
+        background: rgba(20, 20, 30, 0.95);
     }
 
-    .btn-icon,
-    .btn-secondary,
-    .btn-danger {
-        width: 100%;
-        padding: 3% 5%;
-        justify-content: center;
+:host-context(.phone-mode) .menu-open .lobby-actions {
+        display: flex;
     }
 
-    .seat {
-        width: 22%;
+:host-context(.phone-mode) .lobby-actions button {
+        padding: 0.5rem;
+        border: none;
+        border-radius: 8px;
+        background: rgba(255, 255, 255, 0.2);
+        color: #fff;
+        font-size: 1rem;
+        cursor: pointer;
     }
 
-    .lobby-footer {
-        padding: 4% 5%;
+:host-context(.phone-mode) .lobby-actions .btn-danger {
+        background: #e53e3e;
     }
 
-    .game-info {
-        gap: 2vh;
-    }
-
-    /* Card Table */
-.card-table {
-    width: 100%;
-    aspect-ratio: 1;
-}
-
-.table-surface {
-    position: relative;
-   width: 100%;
-    aspect-ratio: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-}

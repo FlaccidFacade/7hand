@@ -17,6 +17,7 @@ import { SettingsDisplay } from '../settings-display/settings-display';
 })
 export class HeaderComponent {
   userCoins = 0;
+  menuOpen = false;
   showProfileModal = false;
   showRulesModal = false;
   showSettingsModal = false;

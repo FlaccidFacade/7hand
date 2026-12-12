@@ -94,12 +94,19 @@
   }
 }
 
-@media (max-width: 480px) {
-  .registration-container {
+/* Phone layout: applied via the phone-mode class on <html> */
+:host-context(.phone-mode) .registration-container {
     padding: 15px;
   }
 
-  .registration-split {
+:host-context(.phone-mode) .registration-split {
     gap: 20px;
   }
-}
+
+
+/* Phone: keep the form on one screen; rules are available in-game */
+/* Phone layout: applied via the phone-mode class on <html> */
+:host-context(.phone-mode) .rules-panel {
+    display: none;
+  }
+

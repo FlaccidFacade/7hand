@@ -66,10 +66,33 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .selection-ring.selected {
+    box-shadow: none;
+  }
+
   .selection-ring.selected::before {
     animation: none;
   }
+
+  .comet::after {
+    animation: none;
+    display: none;
+  }
 }
+
+html.setting-reduce-motion .selection-ring.selected {
+  box-shadow: none;
+}
+
+html.setting-reduce-motion .selection-ring.selected::before {
+  animation: none;
+}
+
+html.setting-reduce-motion .comet::after {
+  animation: none;
+  display: none;
+}
+
 .comet {
   position: relative;
   overflow: hidden; /* keeps the comet clipped to the div */

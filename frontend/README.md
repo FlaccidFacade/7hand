@@ -74,3 +74,7 @@ Angular CLI does not come with an end-to-end testing framework by default. You c
 ## Additional Resources
 
 For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+
+## Adding a setting
+
+`npm run add-setting -- "Reduce motion" --type toggle` (also `--type range --min 50 --max 150 --step 5 --default 100 [--percent]` and `--type choice --options a,b,c`) scaffolds a localStorage-backed setting service with a spec, adds its control to the settings modal and loads it at startup. Run `python3 scripts/add_setting.py --help` for details, and add `--dry-run` to preview.

@@ -15,12 +15,15 @@ import {
   hasMetContract,
   canDiscard,
   canDraw,
+  BIDS_PER_HAND,
+  MAX_DECLARED_BIDS,
+  WILD_SUIT,
   pendingBidder,
   isHandOver,
   playBotStep,
   startNextHand
 } from '../../services/game-logic';
-import { buildRun, buildSet, contractDifficulty, contractForRound, CONTRACT_ROUNDS, describeContract } from '../../services/melds';
+import { buildRun, buildSet, contractDifficulty, contractForRound, CONTRACT_ROUNDS, describeContract, isJoker, rankValue } from '../../services/melds';
 import { BoardComponent, BoardSpace, MeldTarget } from '../board/board.component';
 import { WebRTCService } from '../../services/webrtc.service';
 import { SignalingService } from '../../services/signaling.service';
@@ -87,6 +90,16 @@ export class Lobby implements OnInit, OnDestroy {
   private autoSaveTimer: ReturnType<typeof setInterval> | null = null;
   static readonly GAME_OVER_DELAY_MS = 30000;
   showGameOver = false;
+  contractsOpen = false;
+  showDiscardHistory = false;
+  showBidsModal = false;
+  readonly maxDeclaredBids = MAX_DECLARED_BIDS;
+  contractToast: string | null = null;
+  private contractToastTimer?: ReturnType<typeof setTimeout>;
+  tableOpen = false;
+  tableAlert = false;
+  botMeldNotice: string | null = null;
+  private botMeldTimer?: ReturnType<typeof setTimeout>;
   private gameOverShown = false;
   private gameOverTimer: ReturnType<typeof setTimeout> | null = null;
   private botTimer: ReturnType<typeof setTimeout> | null = null;
@@ -125,6 +138,8 @@ export class Lobby implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.destroyed = true;
+    clearTimeout(this.contractToastTimer);
+    clearTimeout(this.botMeldTimer);
     // Cleanup P2P connections
     this.cleanup();
   }
@@ -150,6 +165,33 @@ export class Lobby implements OnInit, OnDestroy {
       .map((card, index) => ({ card, key: position.get(card.id) ?? this.handOrder.length + index }))
       .sort((a, b) => a.key - b.key)
       .map(entry => entry.card);
+    this.handOrder = this.hand.map(c => c.id);
+  }
+
+  // Sets-only contracts group by rank (biggest groups first); run contracts sort by suit then rank; jokers go last
+  private sortHandForContract(roundNumber: number): void {
+    const { sets, runs } = contractForRound(roundNumber);
+    const natural = this.hand.filter(c => !isJoker(c));
+    const jokers = this.hand.filter(isJoker);
+    const counts = new Map<string, number>();
+    natural.forEach(c => counts.set(c.rank, (counts.get(c.rank) ?? 0) + 1));
+    const suitOrder = ['spades', 'hearts', 'clubs', 'diamonds'];
+    const bySuitRank = (a: Card, b: Card) =>
+      suitOrder.indexOf(a.suit) - suitOrder.indexOf(b.suit) || rankValue(a.rank) - rankValue(b.rank);
+    const byRankGroup = (a: Card, b: Card) =>
+      counts.get(b.rank)! - counts.get(a.rank)! || rankValue(a.rank) - rankValue(b.rank) || bySuitRank(a, b);
+
+    let sorted: Card[];
+    if (runs === 0) {
+      sorted = [...natural].sort(byRankGroup);
+    } else if (sets === 0) {
+      sorted = [...natural].sort(bySuitRank);
+    } else {
+      const pairs = natural.filter(c => (counts.get(c.rank) ?? 0) >= 2).sort(byRankGroup);
+      const rest = natural.filter(c => (counts.get(c.rank) ?? 0) < 2).sort(bySuitRank);
+      sorted = [...pairs, ...rest];
+    }
+    this.hand = [...sorted, ...jokers];
     this.handOrder = this.hand.map(c => c.id);
   }
 
@@ -258,6 +300,38 @@ export class Lobby implements OnInit, OnDestroy {
     return this.gameState?.discardPile?.slice(-3, -1) ?? [];
   }
 
+  toggleContracts(): void {
+    this.contractsOpen = !this.contractsOpen;
+    this.tableOpen = false;
+  }
+
+  toggleTable(): void {
+    this.tableOpen = !this.tableOpen;
+    this.tableAlert = false;
+    this.contractsOpen = false;
+  }
+
+  // Newest first, so the card on top of the pile leads the list
+  get discardHistory(): Card[] {
+    return [...(this.gameState?.discardPile ?? [])].reverse();
+  }
+
+  faceText(card: Card): string {
+    const symbols: Record<string, string> = { hearts: '♥', diamonds: '♦', clubs: '♣', spades: '♠' };
+    if (card.suit === WILD_SUIT) {
+      return `${card.rank} (any suit)`;
+    }
+    return card.rank === 'JOKER' ? 'Joker' : `${card.rank}${symbols[card.suit] ?? ''}`;
+  }
+
+  suitLabel(suit: string): string {
+    return suit === WILD_SUIT ? 'any suit' : suit;
+  }
+
+  isRedFace(card: Card): boolean {
+    return card.suit === 'hearts' || card.suit === 'diamonds';
+  }
+
   get showTableCards(): boolean {
     return this.isStarted && !!this.gameState;
   }
@@ -278,9 +352,9 @@ export class Lobby implements OnInit, OnDestroy {
     return !!this.gameState && this.gameState.currentTurn === this.currentUserId;
   }
 
-  bidSuits = ['hearts', 'diamonds', 'clubs', 'spades', 'joker'];
-  bidRanks = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'JOKER'];
-  bidSuit = 'hearts';
+  bidSuits = [WILD_SUIT, 'hearts', 'diamonds', 'clubs', 'spades'];
+  bidRanks = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+  bidSuit: string = WILD_SUIT;
   bidRank = 'A';
   bidError: string | null = null;
 
@@ -294,13 +368,53 @@ export class Lobby implements OnInit, OnDestroy {
     return id ? this.players.find(p => p.id === id)?.displayName ?? 'Another player' : null;
   }
 
+  // Asked once per discard: after someone else discards, a bot's turn waits while the human decides to buy it
+  private askedDiscardId: string | null = null;
+
+  get showBuyDiscardPrompt(): boolean {
+    const state = this.gameState;
+    const me = this.currentUserId;
+    const top = this.topDiscard;
+    if (!state?.botGame || !me || !top || top.suit === 'joker' || this.askedDiscardId === top.id) {
+      return false;
+    }
+    const current = state.currentTurn;
+    const order = state.turnOrder ?? [];
+    const previous = order[(order.indexOf(current ?? '') - 1 + order.length) % order.length];
+    const botsTurn = this.players.some(p => p.isBot && p.id === current);
+    return botsTurn && canDraw(state, current!) && !state.bidOffer && previous !== me &&
+      !this.hasMetContract && (state.bidsUsed?.[me] ?? 0) < BIDS_PER_HAND &&
+      (state.bidIntents?.[me]?.length ?? 0) < MAX_DECLARED_BIDS && !pendingBidder(state);
+  }
+
+  buyDiscard(): void {
+    const top = this.topDiscard;
+    if (!top || !this.showBuyDiscardPrompt) {
+      return;
+    }
+    this.askedDiscardId = top.id;
+    try {
+      this.play({ type: 'declareBid', suit: top.suit, rank: top.rank });
+    } catch (error) {
+      this.actionError = error instanceof Error ? error.message : 'Unable to bid on that card';
+      this.scheduleBotMove();
+    }
+  }
+
+  passDiscard(): void {
+    const top = this.topDiscard;
+    if (top) {
+      this.askedDiscardId = top.id;
+    }
+    this.scheduleBotMove();
+  }
+
   declareMyBid(): void {
     if (!this.gameState || !this.currentUserId) {
       return;
     }
     try {
-      const joker = this.bidSuit === 'joker' || this.bidRank === 'JOKER';
-      this.play({ type: 'declareBid', suit: joker ? 'joker' : this.bidSuit, rank: joker ? 'JOKER' : this.bidRank });
+      this.play({ type: 'declareBid', suit: this.bidSuit, rank: this.bidRank });
       this.bidError = null;
     } catch (error) {
       this.bidError = error instanceof Error ? error.message : 'Unable to declare bid';
@@ -539,6 +653,25 @@ export class Lobby implements OnInit, OnDestroy {
     }
   }
 
+  get selectedContractNumber(): number | null {
+    return this.contractOptions.find(option => option.selected)?.roundNumber ?? null;
+  }
+
+  pickContract(roundNumber: number): void {
+    this.chooseContract(roundNumber);
+    if (this.selectedContractNumber !== roundNumber) {
+      return;
+    }
+    this.contractsOpen = false;
+    this.contractToast = `Contract ${roundNumber} selected: ${describeContract(contractForRound(roundNumber))}`;
+    this.sortHandForContract(roundNumber);
+    clearTimeout(this.contractToastTimer);
+    this.contractToastTimer = setTimeout(() => {
+      this.contractToast = null;
+      this.cdr.markForCheck();
+    }, 2000);
+  }
+
   dealNextHand(): void {
     if (!this.gameState || !this.canDealNextHand) {
       return;
@@ -774,11 +907,34 @@ export class Lobby implements OnInit, OnDestroy {
         });
   }
 
+  // Flags table changes made by others; a bot melding its contract also gets a brief modal, lay-offs only the badge
+  private noticeTableChanges(prev: GameState | null | undefined, next: GameState | null): void {
+    if (!prev || !next || prev.handNumber !== next.handNumber) {
+      return;
+    }
+    const count = (s: GameState, id: string) => (s.board?.[id] ?? []).reduce((n, m) => n + m.cards.length, 0);
+    for (const id of next.turnOrder ?? []) {
+      if (id === this.currentUserId || count(next, id) === count(prev, id)) {
+        continue;
+      }
+      this.tableAlert = !this.tableOpen;
+      const bot = this.players.find(p => p.isBot && p.id === id);
+      if (bot && !hasMetContract(prev, id) && hasMetContract(next, id)) {
+        this.botMeldNotice = `${bot.displayName} melded their contract`;
+        clearTimeout(this.botMeldTimer);
+        this.botMeldTimer = setTimeout(() => {
+          this.botMeldNotice = null;
+          this.cdr.detectChanges();
+        }, 2000);
+      }
+    }
+  }
+
   private scheduleBotMove(): void {
     this.clearBotTimer();
     const state = this.gameState;
     const bot = state?.botGame ? this.players.find(p => p.isBot && p.id === state.currentTurn) : null;
-    if (!state || !bot || !(canDraw(state, bot.id) || canDiscard(state, bot.id))) {
+    if (!state || !bot || !(canDraw(state, bot.id) || canDiscard(state, bot.id)) || this.showBuyDiscardPrompt) {
       return;
     }
     this.botTimer = setTimeout(() => {
@@ -874,12 +1030,15 @@ export class Lobby implements OnInit, OnDestroy {
 
     // Listen for game state updates
     const gameStateSub = this.lobbyService.getGameState().subscribe((state) => {
+      this.noticeTableChanges(this.gameState, state);
       this.gameState = state;
       this.refreshHand();
       this.refreshBoard();
       this.syncSelection();
       this.scheduleBotMove();
       this.scheduleGameOver();
+      // Bot moves can land outside Angular's zone, so render the new state immediately
+      this.cdr.detectChanges();
     });
 
     this.subscriptions.push(peerJoinedSub, peerLeftSub, dataChannelSub, lobbySub, gameStateSub);

@@ -2,6 +2,15 @@
 
     <app-header></app-header>
 
+  <div class="contract-toast" role="status" *ngIf="contractToast">✓ {{ contractToast }}</div>
+
+  <div class="panel-toggles" *ngIf="showTableCards">
+    <button type="button" class="btn-panel-toggle phone-only" [class.attention]="canChooseContract && selectedContractNumber === null" [class.chosen]="selectedContractNumber !== null" [attr.aria-expanded]="contractsOpen" (click)="toggleContracts()">{{ selectedContractNumber ? '✓ Contract ' + selectedContractNumber : 'Contracts' }} {{ contractsOpen ? '▴' : '▾' }}</button>
+    <button type="button" class="btn-panel-toggle" (click)="showDiscardHistory = true">Discards</button>
+    <button type="button" class="btn-panel-toggle phone-only" (click)="showBidsModal = true">Bids ({{ myBidIntents.length }})</button>
+    <button type="button" class="btn-panel-toggle phone-only" [attr.aria-expanded]="tableOpen" (click)="toggleTable()"><span class="table-alert" *ngIf="tableAlert" aria-label="Table changed">!</span>Table {{ tableOpen ? '▴' : '▾' }}</button>
+  </div>
+
   <div class="cards row">
     <div class="table-surface">
       <!-- Center area with game info -->
@@ -61,7 +70,11 @@
               <span class="empty-pile" *ngIf="!topDiscard"></span>
             </button>
             </div>
-            <span class="pile-label">Discard ({{ discardPileCount }})</span>
+            <div class="buy-discard" *ngIf="showBuyDiscardPrompt" role="group" aria-label="Buy the discard?">
+              <button type="button" class="buy-yes" (click)="buyDiscard()">Buy</button>
+              <button type="button" (click)="passDiscard()">Pass</button>
+            </div>
+            <span class="pile-label" *ngIf="!showBuyDiscardPrompt">Discard ({{ discardPileCount }})</span>
           </div>
           <div class="bid-area">
           <div class="pile bid-pile" aria-label="Your declared bids">
@@ -79,14 +92,14 @@
               ></app-playing-card>
               <span class="empty-pile" *ngIf="myBidIntents.length === 0"></span>
             </div>
-            <span class="pile-label">Bids ({{ myBidIntents.length }}/3)</span>
+            <span class="pile-label">Bids ({{ myBidIntents.length }}/{{ maxDeclaredBids }})</span>
           </div>
           <div class="bid-controls" *ngIf="showTableCards && !hasMetContract">
             <select [(ngModel)]="bidRank" aria-label="Bid rank">
               <option *ngFor="let r of bidRanks" [value]="r">{{ r }}</option>
             </select>
             <select [(ngModel)]="bidSuit" aria-label="Bid suit">
-              <option *ngFor="let s of bidSuits" [value]="s">{{ s }}</option>
+              <option *ngFor="let s of bidSuits" [value]="s">{{ suitLabel(s) }}</option>
             </select>
             <button type="button" (click)="declareMyBid()">Declare bid</button>
               <span class="pile-label bid-note" *ngIf="myBidIntents.length">Click a bid card to remove it</span>
@@ -129,7 +142,7 @@
           Start Game
         </button>
         <div class="requirement" *ngIf="contractPrompt">{{ contractPrompt }}</div>
-        <section class="hand-choices" *ngIf="showTableCards" aria-label="Your available contracts">
+        <section class="hand-choices" [class.open]="contractsOpen" *ngIf="showTableCards" aria-label="Your available contracts">
           <div class="hand-choice-list">
             <button
               type="button"
@@ -138,7 +151,7 @@
               [class.selected]="option.selected"
               [disabled]="!canChooseContract || !option.available"
               [attr.aria-pressed]="option.selected"
-              (click)="chooseContract(option.roundNumber)"
+              (click)="pickContract(option.roundNumber)"
             >
               <span>{{ option.label }}</span>
               <strong>{{ option.status }}</strong>
@@ -212,34 +225,35 @@
     
   </div>
 
-  <app-board
-    *ngIf="showTableCards"
-    [spaces]="boardSpaces"
-    [targetable]="canLayOff"
-    (meldSelected)="layOffSelectedCards($event)"
-  ></app-board>
+  <div class="board-panel" [class.open]="tableOpen" *ngIf="showTableCards">
+    <app-board
+      [spaces]="boardSpaces"
+      [targetable]="canLayOff"
+      (meldSelected)="layOffSelectedCards($event); tableOpen = false"
+    ></app-board>
+  </div>
 
   
 
  
 
-  <div class="lobby-footer" style="display: flex; flex-direction: row; gap: 2rem;">
+  <div class="lobby-footer" [class.pre-game]="!isStarted">
     <ng-container *ngIf="!isStarted">
-      <div class="lobby-people coming-soon-panel" style="flex: 1; display: flex; flex-direction: column; gap: 0.5rem;">
+      <div class="lobby-people coming-soon-panel footer-section">
         <span class="coming-soon-overlay">Coming Soon</span>
         <span class="info-label">Share this lobby code with friends:</span>
         <span class="lobby-code">{{ lobbyId }}<button class="btn-copy-link" (click)="copyLobbyLink()">
           📋 Copy Link
         </button></span>
       </div>
-      <div class="lobby-bots" *ngIf="canStartBotGame" style="flex: 1; display: flex; flex-direction: column; gap: 0.5rem;">
+      <div class="lobby-bots footer-section" *ngIf="canStartBotGame">
         <span class="info-label">Play against the computer:</span>
         <button class="btn-secondary" (click)="startBotGame()">
           Start Bot Game
         </button>
       </div>
     </ng-container>
-    <div class="lobby-bots" *ngIf="isStarted" style="flex: 1; display: flex; flex-direction: column; gap: 0.5rem;">
+    <div class="lobby-bots footer-section" *ngIf="isStarted">
       <span class="info-label">{{ isBotGame ? 'Playing against the computer' : 'Game in progress' }}</span>
       <span class="info-label">{{ handLabel }}</span>
       <button type="button" class="btn-secondary" *ngIf="isHost" (click)="closeGame()">Close game</button>
@@ -251,6 +265,38 @@
     <div class="bid-prompt">
       <button type="button" (click)="takeDiscardInstead()">Take it</button>
       <button type="button" (click)="allowBid()">Allow bid</button>
+    </div>
+  </app-modal>
+  <app-modal [isOpen]="!!botMeldNotice" title="Contract melded" (close)="botMeldNotice = null">
+    <p>{{ botMeldNotice }}</p>
+  </app-modal>
+  <app-modal [isOpen]="showDiscardHistory" title="Discard history" (close)="showDiscardHistory = false">
+    <p class="history-direction">Newest first: the top of the discard pile is at the start of the list.</p>
+    <ol class="face-list history-list">
+      <li *ngFor="let card of discardHistory; let i = index" [class.red]="isRedFace(card)">
+        <span class="history-order">{{ i === 0 ? 'Top' : '#' + (i + 1) }}</span> {{ faceText(card) }}
+      </li>
+    </ol>
+    <p class="history-direction" *ngIf="discardHistory.length > 1">Oldest discard is at the end.</p>
+    <p *ngIf="discardHistory.length === 0">Nothing has been discarded yet.</p>
+  </app-modal>
+  <app-modal [isOpen]="showBidsModal" [title]="'Your bids (' + myBidIntents.length + '/' + maxDeclaredBids + ')'" (close)="showBidsModal = false">
+    <ul class="face-list">
+      <li *ngFor="let bid of myBidIntents" [class.red]="isRedFace(bid)">
+        {{ faceText(bid) }}
+        <button type="button" class="btn-remove-bid" [attr.aria-label]="'Remove bid ' + faceText(bid)" (click)="cancelMyBid(bid)">×</button>
+      </li>
+    </ul>
+    <p *ngIf="myBidIntents.length === 0">No bids declared.</p>
+    <div class="bid-controls" *ngIf="!hasMetContract">
+      <select [(ngModel)]="bidRank" aria-label="Bid rank">
+        <option *ngFor="let r of bidRanks" [value]="r">{{ r }}</option>
+      </select>
+      <select [(ngModel)]="bidSuit" aria-label="Bid suit">
+        <option *ngFor="let s of bidSuits" [value]="s">{{ suitLabel(s) }}</option>
+      </select>
+      <button type="button" (click)="declareMyBid()">Declare bid</button>
+      <span class="requirement" *ngIf="bidError">{{ bidError }}</span>
     </div>
   </app-modal>
   <app-modal [isOpen]="amOfferedBid" title="Confirm your bid" (close)="$event">

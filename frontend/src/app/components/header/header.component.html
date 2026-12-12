@@ -1,9 +1,10 @@
-<div class="lobby-header">
+<div class="lobby-header" [class.menu-open]="menuOpen">
+    <button type="button" class="menu-toggle" aria-label="Menu" [attr.aria-expanded]="menuOpen" (click)="menuOpen = !menuOpen">{{ menuOpen ? '✕' : '☰' }}</button>
     <div class="lobby-info">
       <h2 class="lobby-title">7hand</h2>
     </div>
     <div class="lobby-user-coins">💰{{ userCoins }}</div>
-    <div class="lobby-actions">
+    <div class="lobby-actions" (click)="menuOpen = false">
       <button class="btn-icon" (click)="openProfileModal()" title="Profile">
         👤
       </button>

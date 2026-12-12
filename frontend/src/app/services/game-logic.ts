@@ -28,6 +28,8 @@ const SUITS = ['hearts', 'diamonds', 'clubs', 'spades'];
 const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
 
 export const BIDS_PER_HAND = 3;
+/** Declared bid cards a player may hold at once; only BIDS_PER_HAND of them can be spent per hand. */
+export const MAX_DECLARED_BIDS = 20;
 
 /** Spends one of the player's bids for the current hand. */
 export function useBid(state: GameState, playerId: string): GameState {
@@ -38,14 +40,21 @@ export function useBid(state: GameState, playerId: string): GameState {
   return { ...state, bidsUsed: { ...state.bidsUsed, [playerId]: used + 1 } };
 }
 
-const sameFace = (a: Card, b: Card) => a.suit === b.suit && a.rank === b.rank;
+export const WILD_SUIT = 'any';
 
-// A bid names a real card face; jokers are the only cards with the 'joker' suit
+// A declared bid matches a card of its rank; a wild bid ('any' suit) matches every suit
+const bidMatches = (bid: Card, card: Card) =>
+  !isJoker(card) && bid.rank === card.rank && (bid.suit === WILD_SUIT || bid.suit === card.suit);
+
+// Prefers the exact-suit bid over a wild one so the wild bid stays available for other cards
+function findMatchingBid(intents: Card[], card: Card): number {
+  const exact = intents.findIndex(c => c.suit !== WILD_SUIT && bidMatches(c, card));
+  return exact >= 0 ? exact : intents.findIndex(c => bidMatches(c, card));
+}
+
+// Jokers cannot be bid on; a bid names a real rank in a real suit or in any suit
 function isBiddableFace(suit: string, rank: string): boolean {
-  if (suit === 'joker' || rank === 'JOKER') {
-    return suit === 'joker' && rank === 'JOKER';
-  }
-  return SUITS.includes(suit) && RANKS.includes(rank);
+  return (suit === WILD_SUIT || SUITS.includes(suit)) && RANKS.includes(rank);
 }
 
 // Uses the smallest serial not already taken, so ids stay unique after a bid is cancelled and redeclared
@@ -58,7 +67,7 @@ function nextBidId(playerId: string, suit: string, rank: string, intents: Card[]
   return `bid-${playerId}-${suit}-${rank}-${serial}`;
 }
 
-/** Declares intent to bid on a card face; each player may hold 3 declared bids at once. */
+/** Declares intent to bid on a card face; each player may hold 20 declared bids at once. */
 export function declareBid(state: GameState, playerId: string, suit: string, rank: string): GameState {
   const intents = state.bidIntents?.[playerId] ?? [];
   if (hasMetContract(state, playerId)) {
@@ -70,8 +79,8 @@ export function declareBid(state: GameState, playerId: string, suit: string, ran
   if (!isBiddableFace(suit, rank)) {
     throw new Error('Choose a valid card to bid on');
   }
-  if (intents.length >= BIDS_PER_HAND) {
-    throw new Error('No bids available');
+  if (intents.length >= MAX_DECLARED_BIDS) {
+    throw new Error('Bid limit reached');
   }
   const card: Card = { id: nextBidId(playerId, suit, rank, intents), suit, rank };
   return { ...state, bidIntents: { ...state.bidIntents, [playerId]: [...intents, card] } };
@@ -96,7 +105,7 @@ export function pendingBidder(state: GameState | null): string | null {
   for (let i = 1; i < order.length; i++) {
     const id = order[(start + i) % order.length];
     const intents = state.bidIntents?.[id] ?? [];
-    if (!hasMetContract(state, id) && (state.bidsUsed?.[id] ?? 0) < BIDS_PER_HAND && intents.some(c => sameFace(c, top))) {
+    if (!hasMetContract(state, id) && (state.bidsUsed?.[id] ?? 0) < BIDS_PER_HAND && intents.some(c => bidMatches(c, top))) {
       return id;
     }
   }
@@ -119,7 +128,7 @@ export function withdrawBid(state: GameState, playerId: string): GameState {
   }
   const top = state.discardPile?.[state.discardPile.length - 1];
   const intents = [...(state.bidIntents?.[playerId] ?? [])];
-  const matched = top ? intents.findIndex(c => sameFace(c, top)) : -1;
+  const matched = top ? findMatchingBid(intents, top) : -1;
   if (matched >= 0) {
     intents.splice(matched, 1);
   }
@@ -145,7 +154,7 @@ export function acceptBid(state: GameState): GameState {
   }
   const mystery = drawPile.shift();
   const intents = [...(state.bidIntents?.[bidder] ?? [])];
-  const matched = intents.findIndex(c => sameFace(c, faceUp));
+  const matched = findMatchingBid(intents, faceUp);
   if (matched >= 0) {
     intents.splice(matched, 1);
   }

@@ -542,10 +542,14 @@ describe('bid intents', () => {
     expect(canDraw(state, 'me')).toBeTrue();
   });
 
-  it('should allow three declared bids even after bids were used', () => {
+  it('should allow twenty declared bids even after bids were used', () => {
     let state = useBid(makeState(), 'me');
-    ['2', '3', '4'].forEach(r => (state = declareBid(state, 'me', 'hearts', r)));
-    expect(state.bidIntents?.['me'].length).toBe(3);
+    ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J'].forEach(r => {
+      state = declareBid(state, 'me', 'hearts', r);
+      state = declareBid(state, 'me', 'spades', r);
+    });
+    expect(state.bidIntents?.['me'].length).toBe(20);
+    expect(() => declareBid(state, 'me', 'clubs', 'A')).toThrowError('Bid limit reached');
   });
 
   it('should not let a player with a melded contract bid', () => {
@@ -579,11 +583,11 @@ describe('bid intents', () => {
     expect(ids).toContain(secondId);
   });
 
-  it('should accept a joker bid but reject faces that are not on a card', () => {
-    expect(declareBid(makeState(), 'me', 'joker', 'JOKER').bidIntents?.['me'][0]).toEqual(
-      jasmine.objectContaining({ suit: 'joker', rank: 'JOKER' })
+  it('should accept a wild-suit bid but reject jokers and faces that are not on a card', () => {
+    expect(declareBid(makeState(), 'me', 'any', '3').bidIntents?.['me'][0]).toEqual(
+      jasmine.objectContaining({ suit: 'any', rank: '3' })
     );
-    [['hearts', 'JOKER'], ['joker', 'A'], ['stars', 'A'], ['hearts', '11'], ['constructor', 'A'], ['hearts', '__proto__']].forEach(
+    [['joker', 'JOKER'], ['any', 'JOKER'], ['hearts', 'JOKER'], ['joker', 'A'], ['stars', 'A'], ['hearts', '11'], ['constructor', 'A'], ['hearts', '__proto__']].forEach(
       ([suit, rank]) => expect(() => declareBid(makeState(), 'me', suit, rank)).toThrow()
     );
   });
@@ -599,7 +603,7 @@ describe('parseMove', () => {
       { type: 'layOff', ownerId: 'bot-1', meldId: 'meld-1', cardIds: ['a'] },
       { type: 'selectContract', round: 3 },
       { type: 'declareBid', suit: 'hearts', rank: '10' },
-      { type: 'declareBid', suit: 'joker', rank: 'JOKER' },
+      { type: 'declareBid', suit: 'any', rank: '3' },
       { type: 'cancelBid', bidId: 'bid-me-hearts-2-1' },
       { type: 'offerBid' },
       { type: 'acceptBid' },

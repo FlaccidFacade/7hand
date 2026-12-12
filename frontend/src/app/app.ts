@@ -6,6 +6,10 @@ import { CookieConsent } from './components/cookie-consent/cookie-consent';
 import { GoogleAdsense } from './components/google-adsense/google-adsense';
 import { MobilePopupAd } from './components/mobile-popup-ad/mobile-popup-ad';
 import { AdsenseService } from './services/adsense.service';
+import { DisplayModeService } from './services/display-mode.service';
+import { ReduceMotionSettingService } from './services/reduce-motion-setting.service';
+import { TableColorSettingService } from './services/table-color-setting.service';
+// settings:imports
 
 @Component({
   selector: 'app-root',
@@ -20,6 +24,10 @@ export class App implements AfterViewInit {
   protected title = 'card-game-frontend';
   protected health$ = inject(HealthService).getHealth();
   protected adsenseService = inject(AdsenseService);
+  protected displayModeService = inject(DisplayModeService);
+  protected reduceMotionSetting = inject(ReduceMotionSettingService);
+  protected tableColorSetting = inject(TableColorSettingService);
+  // settings:services
   public showLogin = true; // Flag to show login or game content
   public showRulesOverlay = false; // Flag to show rules overlay
 
