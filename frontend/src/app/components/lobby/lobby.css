@@ -1061,3 +1061,99 @@
   text-align: center;
   box-shadow: 0 0 0 2px #fff;
 }
+
+/* The prompts under the piles only become their own group when the phone is held sideways */
+.table-controls {
+  display: contents;
+}
+
+/* Phone held sideways (phone-landscape, e.g. 891x411): piles and prompts sit side by side and the hand's
+   actions sit beside the hand, so every game state fits without scrolling */
+:host-context(.phone-landscape) .panel-toggles {
+  padding: 0.3rem 6.5rem 0 0.4rem; /* keeps the Table button clear of the menu button and coin badge */
+}
+
+:host-context(.phone-landscape) .btn-panel-toggle {
+  padding: 0.3rem 0.2rem;
+}
+
+:host-context(.phone-landscape) .table-center {
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 1.25rem;
+  padding-top: 0.4rem;
+}
+
+:host-context(.phone-landscape) .table-controls {
+  display: flex;
+  flex: 0 1 24rem;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+:host-context(.phone-landscape) .table-controls .bid-prompt,
+:host-context(.phone-landscape) .table-controls .requirement {
+  margin: 0;
+}
+
+:host-context(.phone-landscape) .player-hand {
+  box-sizing: border-box;
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: 0.5rem 0.5rem 0;
+}
+
+/* Spare height is shared between the table and the hand rather than left as a gap above the footer */
+:host-context(.phone-landscape) .lobby-container.started .cards.row {
+  flex: 1 1 auto;
+  justify-content: space-evenly;
+}
+
+:host-context(.phone-landscape) .bid-area .bid-controls {
+  max-width: 8.5rem;
+}
+
+:host-context(.phone-landscape) .hand-actions {
+  flex: 1 1 15rem;
+  align-items: flex-start;
+  padding: 0 0 0 0.5rem;
+  gap: 0.3rem;
+}
+
+:host-context(.phone-landscape) .action-buttons,
+:host-context(.phone-landscape) .staged-melds {
+  justify-content: flex-start;
+}
+
+:host-context(.phone-landscape) .lobby-footer:not(.pre-game) {
+  padding: 0.1rem 0.5rem;
+}
+
+:host-context(.phone-landscape) .lobby-footer:not(.pre-game) .footer-section {
+  justify-content: flex-start;
+  gap: 1rem;
+}
+
+:host-context(.phone-landscape) .lobby-footer:not(.pre-game) .info-label {
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+:host-context(.phone-landscape) .lobby-footer:not(.pre-game) .btn-secondary {
+  flex: 0 0 auto;
+  width: auto;
+  margin-left: auto;
+  padding: 0.15rem 0.8rem;
+}
+
+/* Landing screen: the lobby code and the bot game button share the row instead of stacking */
+:host-context(.phone-landscape) .lobby-footer.pre-game {
+  flex-direction: row;
+  align-items: stretch;
+  gap: 1rem;
+  padding: 2.25rem 0.75rem 0.75rem;
+}

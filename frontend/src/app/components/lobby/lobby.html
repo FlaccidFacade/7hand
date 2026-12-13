@@ -1,4 +1,4 @@
-<div class="lobby-container">
+<div class="lobby-container" [class.started]="isStarted">
 
     <app-header></app-header>
 
@@ -107,6 +107,7 @@
           </div>
           </div>
         </div>
+        <div class="table-controls">
         <div class="bid-prompt" *ngIf="isMyTurn && gameState?.bidOffer">
           Waiting for the bidder to confirm their bid.
         </div>
@@ -158,6 +159,7 @@
             </button>
           </div>
         </section>
+        </div>
         
       </div>
 

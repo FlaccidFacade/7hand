@@ -6,18 +6,24 @@ const STORAGE_KEY = 'displayMode';
 const SIZE_KEY = 'cardSizePercent';
 export const MIN_CARD_SIZE = 50;
 export const MAX_CARD_SIZE = 150;
-const PHONE_QUERY = '(max-width: 480px)';
+// A phone is narrow held upright and short held sideways; only touch screens count for the latter,
+// so a short desktop window keeps the desktop layout
+const PHONE_QUERY = '(max-width: 480px), (orientation: landscape) and (max-height: 500px) and (pointer: coarse)';
+const SIDEWAYS_QUERY = '(orientation: landscape) and (max-height: 500px)';
+// Sideways there is spare height once the controls sit beside the cards, so the cards are drawn larger
+export const SIDEWAYS_CARD_SCALE = 1.25;
 
 @Injectable({ providedIn: 'root' })
 export class DisplayModeService {
-  private readonly query = window.matchMedia(PHONE_QUERY);
+  private readonly phoneQuery = window.matchMedia(PHONE_QUERY);
+  private readonly sidewaysQuery = window.matchMedia(SIDEWAYS_QUERY);
   private current: DisplayMode = this.load();
   private size = this.loadSize();
 
   constructor() {
-    this.query.addEventListener('change', () => this.apply());
+    this.phoneQuery.addEventListener('change', () => this.apply());
+    this.sidewaysQuery.addEventListener('change', () => this.apply());
     this.apply();
-    this.applySize();
   }
 
   get cardSize(): number {
@@ -67,11 +73,16 @@ export class DisplayModeService {
   }
 
   private applySize(): void {
-    document.documentElement.style.setProperty('--setting-card-size', String(this.size / 100));
+    const sideways = document.documentElement.classList.contains('phone-landscape');
+    const factor = sideways ? SIDEWAYS_CARD_SCALE : 1;
+    document.documentElement.style.setProperty('--setting-card-size', String((this.size / 100) * factor));
   }
 
   private apply(): void {
-    const phone = this.current === 'phone' || (this.current === 'auto' && this.query.matches);
-    document.documentElement.classList.toggle('phone-mode', phone);
+    const phone = this.current === 'phone' || (this.current === 'auto' && this.phoneQuery.matches);
+    const root = document.documentElement;
+    root.classList.toggle('phone-mode', phone);
+    root.classList.toggle('phone-landscape', phone && this.sidewaysQuery.matches);
+    this.applySize();
   }
 }
