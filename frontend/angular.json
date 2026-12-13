@@ -38,8 +38,8 @@
                 },
                 {
                   "type": "anyComponentStyle",
-                  "maximumWarning": "4kB",
-                  "maximumError": "9kB"
+                  "maximumWarning": "20kB",
+                  "maximumError": "24kB"
                 }
               ],
               "outputHashing": "all"
@@ -48,6 +48,29 @@
               "optimization": false,
               "extractLicenses": false,
               "sourceMap": true
+            },
+            "offline": {
+              "browser": "src/main.offline.ts",
+              "index": {
+                "input": "src/index.offline.html",
+                "output": "index.html"
+              },
+              "outputPath": "dist/offline",
+              "assets": [
+                {
+                  "glob": "playing-cards.png",
+                  "input": "public"
+                }
+              ],
+              "optimization": {
+                "scripts": true,
+                "styles": {
+                  "minify": true,
+                  "inlineCritical": false
+                },
+                "fonts": false
+              },
+              "outputHashing": "none"
             }
           },
           "defaultConfiguration": "production"

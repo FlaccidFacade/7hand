@@ -78,3 +78,20 @@ For more information on using the Angular CLI, including detailed command refere
 ## Adding a setting
 
 `npm run add-setting -- "Reduce motion" --type toggle` (also `--type range --min 50 --max 150 --step 5 --default 100 [--percent]` and `--type choice --options a,b,c`) scaffolds a localStorage-backed setting service with a spec, adds its control to the settings modal and loads it at startup. Run `python3 scripts/add_setting.py --help` for details, and add `--dry-run` to preview.
+
+## Phone build (single file)
+
+`npm run build:offline` writes `dist/7hand-offline.html`: the whole game in one file that can be copied to a phone and opened from its file manager, with no server or internet. It plays against the computer players; games with other people need the online version.
+
+- The build uses the `offline` configuration in `angular.json` (`src/main.offline.ts`, `src/index.offline.html`) and `scripts/inline-offline.mjs` to pack the output into one page.
+- `src/app/offline/` replaces the server: accounts, lobbies and the bot-game deal live in the phone's storage, and the game resumes where it left off when the file is opened again.
+- The first launch signs in a local player named "Player"; use Logout to register another name.
+
+## Android app (APK)
+
+`npm run build:apk` wraps that page in a small full-screen Android app (`dist/7hand.apk`): no address bar, locked to landscape, and the game ships inside the app so it needs no network. Run `npm run build:offline` first. The first run needs `npm run build:apk -- --accept-sdk-license`, which downloads the Android SDK pieces (about 430 MB, into `~/.cache/7hand-android`) and accepts their license for you; it also needs a JDK 17+.
+
+- The app is a thin WebView shell in `android/` (`MainActivity.java`, manifest, icon). To show a hosted copy of the site later, change `START_URL` there and add the `INTERNET` permission.
+- It is signed with `~/.android/7hand.keystore` (created on first use). Keep that file to update an installed app in place; with a different key, uninstall the old app first, which also clears its saved games.
+- A phone held sideways (short, touch, landscape) uses the phone layout with the controls beside the cards, and draws the cards 25% larger.
+

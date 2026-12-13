@@ -6,6 +6,8 @@
     "add-setting": "python3 scripts/add_setting.py",
     "start": "ng serve --proxy-config proxy.conf.json",
     "build": "ng build",
+    "build:offline": "ng build --configuration offline && node scripts/inline-offline.mjs",
+    "build:apk": "bash scripts/build-apk.sh",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "test:unit": "ng test --exclude='src/app/services/health.service.spec.ts'",

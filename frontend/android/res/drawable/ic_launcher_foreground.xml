@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The site's playing-cards artwork (copied from public/playing-cards.png when the app is built), kept inside the icon's safe zone -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/playing_cards_white"
+    android:inset="22%" />

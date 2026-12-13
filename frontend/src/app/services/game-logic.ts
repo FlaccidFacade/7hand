@@ -192,7 +192,7 @@ function randomIndex(maxExclusive: number): number {
   return crypto.getRandomValues(new Uint32Array(1))[0] % maxExclusive;
 }
 
-function shuffle<T>(items: T[]): T[] {
+export function shuffle<T>(items: T[]): T[] {
   const result = [...items];
   for (let i = result.length - 1; i > 0; i--) {
     const j = randomIndex(i + 1);
@@ -299,7 +299,7 @@ export function startNextHand(state: GameState): GameState {
   };
 }
 
-function createGameDeck(handNumber: number): Card[] {
+export function createGameDeck(handNumber: number): Card[] {
   const deck: Card[] = [];
   for (let copy = 0; copy < 2; copy++) {
     for (const suit of SUITS) {
